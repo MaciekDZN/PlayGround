@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Deep Hollow</title>
+  <style>
+    :root{--ink:#d9c8a5;--panel:#17180f;--gold:#dfaa45;--green:#83a96b}
+    *{box-sizing:border-box} html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#11120e;color:var(--ink);font-family:"Trebuchet MS",Georgia,serif;touch-action:none}
+    canvas{display:block;width:100%;height:100%;image-rendering:auto}
+    .hud{position:fixed;z-index:5;pointer-events:none}.hud *{pointer-events:auto}
+    #top{left:0;right:0;top:0;height:72px;padding:10px 14px;display:flex;justify-content:space-between;align-items:flex-start;background:linear-gradient(#11140fcc 5%,transparent)}
+    .brand{font-size:22px;font-weight:900;letter-spacing:3px;text-shadow:0 2px #000}.brand small{display:block;margin-top:3px;font-family:Arial,sans-serif;font-size:9px;color:#8e927d;letter-spacing:2px}
+    .stats{display:flex;gap:8px}.stat{min-width:92px;height:48px;padding:7px 10px;border:1px solid #4b4b37;border-radius:6px;background:#171910dd;box-shadow:0 4px 12px #0008;font-family:Arial,sans-serif;font-size:11px;color:#aaa}.stat b{display:block;color:#f3dfaf;font-size:16px;margin-top:3px}
+    #depth{position:fixed;right:18px;top:82px;text-align:right;z-index:5;text-shadow:0 2px #000;font-family:Arial,sans-serif}.depth-label{font-size:10px;letter-spacing:2px;color:#9b9d8d}.depth-num{font-size:26px;font-weight:800;color:#dcc68f}
+    #leftTools{position:fixed;left:14px;bottom:16px;z-index:6;display:flex;gap:8px}.tool{width:58px;height:58px;border:1px solid #626147;border-radius:8px;background:#1d1e16dd;color:#c9c5ad;font-size:23px;box-shadow:0 4px 14px #000a}.tool.active{border-color:#e1b96a;background:#45402bdd;color:#ffe2a0}
+    #mineBtn{position:fixed;right:18px;bottom:18px;z-index:6;width:74px;height:74px;border-radius:50%;border:3px solid #d7b66a;background:radial-gradient(circle at 35% 30%,#a58a48,#4b432c 70%,#27271c);box-shadow:0 6px 24px #000c,inset 0 0 0 4px #28271c;color:#f1dfb5;font-size:27px}.mineReady{animation:pulse 1.2s infinite}@keyframes pulse{50%{filter:brightness(1.18);transform:scale(1.04)}}
+    #shop{position:fixed;z-index:10;right:12px;top:118px;width:310px;max-height:calc(100% - 210px);overflow:auto;border:1px solid #56543d;border-radius:10px;background:#17180ff2;box-shadow:0 14px 40px #000c;padding:12px;transform:translateX(calc(100% + 20px));transition:.25s}.shop-open{transform:translateX(0)!important}
+    #shop h2{margin:2px 0 12px;font-size:16px;letter-spacing:2px}.close{float:right;border:0;background:none;color:#a7a58d;font-size:20px}.upgrade{display:flex;align-items:center;gap:10px;width:100%;margin:7px 0;padding:9px;border:1px solid #464636;border-radius:7px;background:#24251a;color:#ddd;text-align:left}.upgrade:disabled{opacity:.45}.ico{width:38px;height:38px;border-radius:6px;background:#35382a;display:grid;place-items:center;font-size:20px}.upgrade div:nth-child(2){flex:1}.upgrade small{display:block;color:#979989;margin-top:3px}.price{color:#f2ca72;font-weight:bold;font-size:12px}
+    #toast{position:fixed;z-index:20;left:50%;bottom:105px;transform:translate(-50%,20px);padding:9px 14px;border-radius:20px;background:#16170fee;border:1px solid #7d7655;color:#f1dda6;opacity:0;transition:.25s;font-family:Arial,sans-serif;font-size:12px}#toast.show{opacity:1;transform:translate(-50%,0)}
+    #start{position:fixed;z-index:30;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 60%,#3d3c2a66,#11120efa 65%)}.card{text-align:center}.card h1{font-size:44px;margin:0;letter-spacing:8px;text-shadow:0 4px #000}.card p{color:#aaa58f;letter-spacing:2px;font-size:12px}.card button{margin-top:24px;width:180px;height:48px;border:1px solid #e0bc72;border-radius:4px;background:#5a5031;color:#fff1ca;font-weight:bold;letter-spacing:2px}
+    @media(max-width:650px){#top{padding:8px}.brand{font-size:16px}.stats{gap:4px}.stat{min-width:67px;padding:6px}.stat b{font-size:13px}.stat:nth-child(2){display:none}.tool{width:50px;height:50px}#leftTools{left:8px}#mineBtn{right:10px;width:68px;height:68px}#shop{top:74px;width:min(310px,calc(100% - 24px));max-height:calc(100% - 170px)}#depth{top:68px}.brand small{display:none}}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="top" class="hud"><div class="brand">DEEP HOLLOW<small>MINING EXPEDITION</small></div><div class="stats"><div class="stat">ZŁOTO<b id="gold">0</b></div><div class="stat">POJEMNOŚĆ<b id="cargo">0 / 20</b></div><div class="stat">SIŁA<b id="power">1</b></div></div></div>
+  <div id="depth"><div class="depth-label">GŁĘBOKOŚĆ</div><div class="depth-num" id="depthNum">0 m</div></div>
+  <aside id="shop"><button class="close" id="closeShop">×</button><h2>WARSZTAT</h2><div id="upgrades"></div></aside>
+  <div id="leftTools"><button class="tool active" id="pickBtn" title="Kilof">⛏</button><button class="tool" id="shopBtn" title="Warsztat">⚙</button></div>
+  <button id="mineBtn" class="mineReady" title="Kop">⛏</button>
+  <div id="toast"></div>
+  <div id="start"><div class="card"><h1>DEEP HOLLOW</h1><p>NIESKOŃCZONA EKSPEDYCJA POD ZIEMIĄ</p><button id="play">ROZPOCZNIJ</button></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr,seed=91357,camX=0,camY=0,targetX=0,targetY=0,started=false;
+let gold=0,cargo={},capacity=20,power=1,depth=0,auto=false;
+const oreTypes=[{n:'Kamień',c:'#747568',v:1,ch:.06},{n:'Węgiel',c:'#303139',v:2,ch:.12},{n:'Miedź',c:'#a96d43',v:5,ch:.18},{n:'Żelazo',c:'#aeb1a3',v:9,ch:.25},{n:'Złoto',c:'#dab54e',v:18,ch:.32},{n:'Szafir',c:'#547e9c',v:35,ch:.42},{n:'Ametyst',c:'#82709e',v:55,ch:.48}];
+const upgrades=[{id:'power',name:'Moc kilofa',desc:'Większa siła kopania',ico:'⛏',base:12},{id:'capacity',name:'Pojemność',desc:'+10 miejsca w plecaku',ico:'▰',base:18},{id:'fortune',name:'Szczęście',desc:'Cenniejsze złoża',ico:'◆',base:28},{id:'sell',name:'Sprzedaż',desc:'Lepsza cena surowców',ico:'$',base:20}];
+let fortune=0,sell=0,levels={power:1,capacity:1,fortune:0,sell:0};
+function rnd(n){seed=(seed*1664525+1013904223)>>>0;return((seed>>>0)%n)}
+function hash(x,y){let n=x*374761393+y*668265263;n=(n^(n>>13))*1274126177;return (n^(n>>16))>>>0}
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const tile=32,cols=23,offsetY=-64;let blocks={};
+function blockAt(x,y){let k=x+','+y;if(blocks[k])return blocks[k];if(y<0)return null;let h=hash(x,y),hardness=1+Math.floor(y/18),type=0;if(y>5){let r=h%1000/1000;let chance=(y/900)+fortune*.015;if(r<chance*.16)type=6;else if(r<chance*.31)type=5;else if(r<chance*.55)type=4;else if(r<chance*.75)type=3;else if(r<chance)type=2;else if(r<chance+.1)type=1;}let b={type,hp:hardness,typeName:oreTypes[type].n};blocks[k]=b;return b}
+function tileScreen(x,y){return{x:x*tile+camX+W/2,y:y*tile+camY+H/2}}
+function draw(){ctx.clearRect(0,0,W,H);let grad=ctx.createLinearGradient(0,0,0,H);grad.addColorStop(0,'#151711');grad.addColorStop(.5,'#242319');grad.addColorStop(1,'#171811');ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ // soft cave backglow
+ ctx.globalAlpha=.12;ctx.fillStyle='#9e9258';ctx.beginPath();ctx.ellipse(W/2+camX*.1,H*.68,220,350,0,0,7);ctx.fill();ctx.globalAlpha=1;
+ let cx=Math.floor(-camX/tile),cy=Math.floor(-camY/tile),vx=Math.ceil(W/tile)+2,vy=Math.ceil(H/tile)+2;
+ for(let y=cy-vy/2;y<cy+vy/2;y++){for(let x=cx-vx/2;x<cx+vx/2;x++){if(y<0)continue;let b=blockAt(x,y);if(!b)continue;let p=tileScreen(x,y);if(p.x>W+tile||p.x<-tile||p.y>H+tile||p.y<-tile)continue;
+  let ore=oreTypes[b.type];ctx.fillStyle=b.type===0?'#5b5a4d':ore.c;ctx.fillRect(p.x,p.y,tile+.5,tile+.5);ctx.fillStyle='#0002';ctx.fillRect(p.x,p.y,tile,3);ctx.fillRect(p.x,p.y,3,tile);
+  if(b.type>0){ctx.fillStyle=ore.c;ctx.globalAlpha=.9;ctx.beginPath();ctx.moveTo(p.x+8,p.y+9);ctx.lineTo(p.x+16,p.y+5);ctx.lineTo(p.x+23,p.y+12);ctx.lineTo(p.x+19,p.y+22);ctx.lineTo(p.x+10,p.y+20);ctx.fill();ctx.globalAlpha=1}
+ }}
+ // player
+ let px=W/2+camX-px,py=0; // cosmetic miner based on camera center
+ ctx.save();ctx.translate(W/2,H*.58);ctx.fillStyle='#2a2a20';ctx.beginPath();ctx.ellipse(0,26,18,6,0,0,7);ctx.fill();ctx.fillStyle='#c69c64';ctx.fillRect(-8,-18,16,30);ctx.fillStyle='#5d604c';ctx.fillRect(-11,-1,22,19);ctx.fillStyle='#d9c89b';ctx.beginPath();ctx.arc(0,-20,9,0,7);ctx.fill();ctx.fillStyle='#34382d';ctx.beginPath();ctx.arc(0,-23,11,Math.PI,0);ctx.fill();ctx.fillRect(-12,-24,24,4);ctx.restore();
+ depth=Math.max(0,Math.floor(-camY/tile)*4);document.getElementById('depthNum').textContent=depth+' m';
+ camX+=(targetX-camX)*.13;camY+=(targetY-camY)*.13;
+ requestAnimationFrame(draw)}
+let mineTimer=0;function mine(){if(!started)return;let x=Math.round(-camX/tile),y=Math.max(0,Math.floor((-camY-H*.08)/tile)+4);let k=x+','+y,b=blockAt(x,y);if(!b)return;let used=Object.values(cargo).reduce((a,b)=>a+b,0);if(used>=capacity){toast('Plecak pełny — sprzedaj surowce');return}
+ b.hp-=power;if(b.hp<=0){let ore=oreTypes[b.type];cargo[ore.n]=(cargo[ore.n]||0)+1;delete blocks[k];flashOre(ore.c);update();if(rnd(100)<6+fortune*2){cargo[ore.n]=(cargo[ore.n]||0)+1}}
+ mineTimer=7}
+function flashOre(c){const t=document.getElementByElementById?.('toast')}
+function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1400)}
+function update(){document.getElementById('gold').textContent=gold.toLocaleString('pl');let used=Object.values(cargo).reduce((a,b)=>a+b,0);document.getElementById('cargo').textContent=used+' / '+capacity;document.getElementById('power').textContent=power;renderShop()}
+function sellCargo(){let used=Object.values(cargo).reduce((a,b)=>a+b,0);if(!used){toast('Plecak jest pusty');return}let sum=0;for(let n in cargo){let o=oreTypes.find(x=>x.n===n);sum+=(o?.v||1)*cargo[n]*(1+sell*.12)}gold+=Math.round(sum);cargo={};update();toast('Sprzedano surowce za '+Math.round(sum)+' złota')}
+function renderShop(){let el=document.getElementById('upgrades');el.innerHTML='';upgrades.forEach(u=>{let lvl=levels[u.id]||(0);let cost=Math.round(u.base*Math.pow(1.65,lvl));let b=document.createElement('button');b.className='upgrade';b.disabled=gold<cost;b.innerHTML='<span class="ico">'+u.ico+'</span><div><b>'+u.name+'</b><small>'+u.desc+' · poz. '+(lvl+1)+'</small></div><span class="price">'+cost+'</span>';b.onclick=()=>{if(gold>=cost){gold-=cost;levels[u.id]=(levels[u.id]||0)+1;if(u.id==='power')power=levels.power;if(u.id==='capacity')capacity=10+levels.capacity*10;if(u.id==='fortune')fortune=levels.fortune;if(u.id==='sell')sell=levels.sell;update();toast(u.name+' ulepszony')}};el.appendChild(b)})}
+function move(dx,dy){targetX+=dx;targetY+=dy;targetY=Math.min(targetY,40)}
+canvas.addEventListener('pointerdown',e=>{if(!started)return;let dx=e.clientX-W/2,dy=e.clientY-H*.58;if(Math.abs(dx)>Math.abs(dy))move(dx>0?-32:32,0);else move(0,dy>0?-32:32);mine()});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move(32,0);if(e.key==='ArrowRight'||e.key==='d')move(-32,0);if(e.key==='ArrowUp'||e.key==='w')move(0,32);if(e.key==='ArrowDown'||e.key==='s')move(0,-32);if(e.key===' '||e.key==='Enter')mine()});
+document.getElementById('mineBtn').onclick=mine;
+document.getElementById('shopBtn').onclick=()=>document.getElementById('shop').classList.toggle('shop-open');document.getElementById('closeShop').onclick=()=>document.getElementById('shop').classList.remove('shop-open');
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none';targetY=-64;toast('Stuknij surowiec — kup ulepszenia w warsztacie')};
+// Surface shop is always reachable through gold/sell shortcut: sell cargo after a quick double tap
+canvas.addEventListener('dblclick',sellCargo);
+update();draw();
+setInterval(()=>{if(started&&auto)mine()},300);
+</script>
+</body>
+</html>
