@@ -26,7 +26,7 @@
   <canvas id="game"></canvas>
   <div id="top" class="hud"><div class="brand">DEEP HOLLOW<small>MINING EXPEDITION</small></div><div class="stats"><div class="stat">ZŁOTO<b id="gold">0</b></div><div class="stat">POJEMNOŚĆ<b id="cargo">0 / 20</b></div><div class="stat">SIŁA<b id="power">1</b></div></div></div>
   <div id="depth"><div class="depth-label">GŁĘBOKOŚĆ</div><div class="depth-num" id="depthNum">0 m</div></div>
-  <aside id="shop"><button class="close" id="closeShop">×</button><h2>WARSZTAT</h2><div id="upgrades"></div></aside>
+  <aside id="shop"><button class="close" id="closeShop">×</button><h2>WARSZTAT</h2><button id="sellBtn" class="upgrade"><span class="ico">$</span><div><b>Sprzedaj plecak</b><small>Przenieś surowce na złoto</small></div><span class="price" id="bagValue">0</span></button><div id="upgrades"></div></aside>
   <div id="leftTools"><button class="tool active" id="pickBtn" title="Kilof">⛏</button><button class="tool" id="shopBtn" title="Warsztat">⚙</button></div>
   <button id="mineBtn" class="mineReady" title="Kop">⛏</button>
   <div id="toast"></div>
@@ -34,7 +34,7 @@
 <script>
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 let W,H,dpr,seed=91357,camX=0,camY=0,targetX=0,targetY=0,started=false;
-let gold=0,cargo={},capacity=20,power=1,depth=0,auto=false;
+let gold=0,cargo={},capacity=20,power=1,depth=0,auto=false,playerX=0,playerY=0,faceX=0,faceY=1;
 const oreTypes=[{n:'Kamień',c:'#747568',v:1,ch:.06},{n:'Węgiel',c:'#303139',v:2,ch:.12},{n:'Miedź',c:'#a96d43',v:5,ch:.18},{n:'Żelazo',c:'#aeb1a3',v:9,ch:.25},{n:'Złoto',c:'#dab54e',v:18,ch:.32},{n:'Szafir',c:'#547e9c',v:35,ch:.42},{n:'Ametyst',c:'#82709e',v:55,ch:.48}];
 const upgrades=[{id:'power',name:'Moc kilofa',desc:'Większa siła kopania',ico:'⛏',base:12},{id:'capacity',name:'Pojemność',desc:'+10 miejsca w plecaku',ico:'▰',base:18},{id:'fortune',name:'Szczęście',desc:'Cenniejsze złoża',ico:'◆',base:28},{id:'sell',name:'Sprzedaż',desc:'Lepsza cena surowców',ico:'$',base:20}];
 let fortune=0,sell=0,levels={power:1,capacity:1,fortune:0,sell:0};
@@ -58,24 +58,25 @@ function draw(){ctx.clearRect(0,0,W,H);let grad=ctx.createLinearGradient(0,0,0,H
  depth=Math.max(0,Math.floor(-camY/tile)*4);document.getElementById('depthNum').textContent=depth+' m';
  camX+=(targetX-camX)*.13;camY+=(targetY-camY)*.13;
  requestAnimationFrame(draw)}
-let mineTimer=0;function mine(){if(!started)return;let x=Math.round(-camX/tile),y=Math.max(0,Math.floor((-camY-H*.08)/tile)+4);let k=x+','+y,b=blockAt(x,y);if(!b)return;let used=Object.values(cargo).reduce((a,b)=>a+b,0);if(used>=capacity){toast('Plecak pełny — sprzedaj surowce');return}
- b.hp-=power;if(b.hp<=0){let ore=oreTypes[b.type];cargo[ore.n]=(cargo[ore.n]||0)+1;delete blocks[k];flashOre(ore.c);update();if(rnd(100)<6+fortune*2){cargo[ore.n]=(cargo[ore.n]||0)+1}}
- mineTimer=7}
+let mineCooldown=0;
+function mine(){if(!started||mineCooldown>0)return;let x=playerX+faceX,y=playerY+faceY;if(y<0)y=0;let k=x+','+y,b=blockAt(x,y);if(!b)return;let used=Object.values(cargo).reduce((a,b)=>a+b,0);if(used>=capacity){toast('Plecak pełny — sprzedaj surowce');return} b.hp-=power;mineCooldown=180;if(b.hp<=0){let ore=oreTypes[b.type];cargo[ore.n]=(cargo[ore.n]||0)+1;delete blocks[k];update();if(rnd(100)<6+fortune*2){cargo[ore.n]=(cargo[ore.n]||0)+1;update()}}}
 function flashOre(c){const t=document.getElementByElementById?.('toast')}
 function toast(s){let e=document.getElementById('toast');e.textContent=s;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1400)}
-function update(){document.getElementById('gold').textContent=gold.toLocaleString('pl');let used=Object.values(cargo).reduce((a,b)=>a+b,0);document.getElementById('cargo').textContent=used+' / '+capacity;document.getElementById('power').textContent=power;renderShop()}
+function update(){document.getElementById('gold').textContent=gold.toLocaleString('pl');let used=Object.values(cargo).reduce((a,b)=>a+b,0);document.getElementById('cargo').textContent=used+' / '+capacity;document.getElementById('power').textContent=power;let value=0;for(let n in cargo){let o=oreTypes.find(x=>x.n===n);value+=(o?.v||1)*cargo[n]*(1+sell*.12)}let el=document.getElementById('bagValue');if(el)el.textContent=Math.round(value)+' zł';renderShop();save()}
+function save(){try{localStorage.setItem('deepHollow',JSON.stringify({gold,cargo,capacity,power,fortune,sell,levels,playerX,playerY}))}catch(e){}}
+function load(){try{let s=JSON.parse(localStorage.getItem('deepHollow'));if(!s)return;gold=s.gold||0;cargo=s.cargo||{};capacity=s.capacity||20;power=s.power||1;fortune=s.fortune||0;sell=s.sell||0;levels=s.levels||levels;playerX=s.playerX||0;playerY=s.playerY||0;targetY=-playerY*tile;targetX=-playerX*tile}catch(e){}}
 function sellCargo(){let used=Object.values(cargo).reduce((a,b)=>a+b,0);if(!used){toast('Plecak jest pusty');return}let sum=0;for(let n in cargo){let o=oreTypes.find(x=>x.n===n);sum+=(o?.v||1)*cargo[n]*(1+sell*.12)}gold+=Math.round(sum);cargo={};update();toast('Sprzedano surowce za '+Math.round(sum)+' złota')}
 function renderShop(){let el=document.getElementById('upgrades');el.innerHTML='';upgrades.forEach(u=>{let lvl=levels[u.id]||(0);let cost=Math.round(u.base*Math.pow(1.65,lvl));let b=document.createElement('button');b.className='upgrade';b.disabled=gold<cost;b.innerHTML='<span class="ico">'+u.ico+'</span><div><b>'+u.name+'</b><small>'+u.desc+' · poz. '+(lvl+1)+'</small></div><span class="price">'+cost+'</span>';b.onclick=()=>{if(gold>=cost){gold-=cost;levels[u.id]=(levels[u.id]||0)+1;if(u.id==='power')power=levels.power;if(u.id==='capacity')capacity=10+levels.capacity*10;if(u.id==='fortune')fortune=levels.fortune;if(u.id==='sell')sell=levels.sell;update();toast(u.name+' ulepszony')}};el.appendChild(b)})}
-function move(dx,dy){targetX+=dx;targetY+=dy;targetY=Math.min(targetY,40)}
+function move(dx,dy){if(!started)return;faceX=dx===0?0:(dx>0?-1:1);faceY=dy===0?0:(dy>0?1:-1);let nx=playerX+(dx<0?1:dx>0?-1:0),ny=playerY+(dy<0?-1:dy>0?1:0);if(ny<0)return;if(dy>0)ny=Math.max(0,ny);let k=nx+','+ny,b=blockAt(nx,ny);if(!b){playerX=nx;playerY=ny}else if(b.hp>0){mine();return}else{delete blocks[k];playerX=nx;playerY=ny}targetX=-playerX*tile;targetY=-playerY*tile;depth=Math.max(0,playerY*4);save()}
 canvas.addEventListener('pointerdown',e=>{if(!started)return;let dx=e.clientX-W/2,dy=e.clientY-H*.58;if(Math.abs(dx)>Math.abs(dy))move(dx>0?-32:32,0);else move(0,dy>0?-32:32);mine()});
 addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')move(32,0);if(e.key==='ArrowRight'||e.key==='d')move(-32,0);if(e.key==='ArrowUp'||e.key==='w')move(0,32);if(e.key==='ArrowDown'||e.key==='s')move(0,-32);if(e.key===' '||e.key==='Enter')mine()});
-document.getElementById('mineBtn').onclick=mine;
+document.getElementById('mineBtn').onclick=mine;document.getElementById('sellBtn').onclick=sellCargo;
 document.getElementById('shopBtn').onclick=()=>document.getElementById('shop').classList.toggle('shop-open');document.getElementById('closeShop').onclick=()=>document.getElementById('shop').classList.remove('shop-open');
-document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none';targetY=-64;toast('Stuknij surowiec — kup ulepszenia w warsztacie')};
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none';targetY=-playerY*tile;toast('Poruszaj się strzałkami i kop przed sobą')};
 // Surface shop is always reachable through gold/sell shortcut: sell cargo after a quick double tap
 canvas.addEventListener('dblclick',sellCargo);
-update();draw();
-setInterval(()=>{if(started&&auto)mine()},300);
+load();update();draw();
+setInterval(()=>{if(mineCooldown>0)mineCooldown-=16;if(started&&auto)mine()},16);
 </script>
 </body>
 </html>
